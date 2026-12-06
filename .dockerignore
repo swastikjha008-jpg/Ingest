@@ -1,0 +1,12 @@
+.git
+**/node_modules
+**/.next
+**/.turbo
+**/.pnpm-store
+**/dist
+**/__pycache__
+**/.pytest_cache
+**/.venv
+**/.data
+**/.env*
+**/*.zip

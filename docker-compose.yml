@@ -1,0 +1,62 @@
+name: ingest
+
+x-backend: &backend
+  build:
+    context: .
+    dockerfile: apps/api/Dockerfile
+    args:
+      INSTALL_FULL: ${INSTALL_FULL:-0}
+  env_file: ${INGEST_ENV_FILE:-.env}
+  environment:
+    LOCAL_STORAGE_DIR: /data/storage
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  restart: unless-stopped
+
+services:
+  api:
+    <<: *backend
+    volumes: ["data:/data/storage", "models:/models"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/ready', timeout=5)"]
+      interval: 10s
+      timeout: 6s
+      start_period: 20s
+      retries: 8
+
+  worker:
+    <<: *backend
+    command: ["python", "-m", "app.workers.main"]
+    read_only: true
+    tmpfs: ["/tmp:size=1g,mode=1777"]
+    volumes: ["data:/data/storage", "models:/models"]
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os; assert b'app.workers.main' in open('/proc/1/cmdline', 'rb').read()"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    environment:
+      INGEST_API_UPSTREAM: http://api:8000
+      INGEST_SUPABASE_URL: ${SUPABASE_URL:?Set SUPABASE_URL in .env}
+      INGEST_SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:?Set SUPABASE_PUBLISHABLE_KEY in .env}
+    ports: ["${INGEST_BIND_ADDRESS:-127.0.0.1}:${INGEST_WEB_PORT:-3000}:3000"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+      worker:
+        condition: service_started
+
+volumes:
+  data: {}
+  models: {}

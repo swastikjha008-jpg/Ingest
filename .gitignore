@@ -1,0 +1,16 @@
+node_modules/
+.pnpm-store/
+dist/
+.env
+.env.*
+!.env.example
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.data/
+.venv/
+*.egg-info/
+.next/
+.turbo/
+*.tsbuildinfo
+next-env.d.ts
